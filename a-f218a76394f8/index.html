@@ -1946,7 +1946,11 @@ function render(s){ { const t=(document.documentElement.dataset.theme||'')+(matc
 
 // ---- zoom (wheel, pinch, buttons): the stage moves at once, the full redraw waits until the gesture settles ----
 function stageFast(){ if(!VIEW.vb||!VIEW.W) return; const g=VIEW.vb, k=g.w/vb.w, tx=(g.x-vb.x)*VIEW.W/vb.w, ty=(g.y-vb.y)*VIEW.H/vb.h;
-  stage.style.transform=`matrix(${k},0,0,${k},${tx},${ty})`; if(T3.on) T3.fast(); tilesSoon(); }
+  stage.style.transform=`matrix(${k},0,0,${k},${tx},${ty})`; if(T3.on) T3.fast(); tilesSoon();
+  // OGSMOOTH3: a fast pinch-out shrank the map piece to ~1/12 before any redraw (iPhone paints it at full size: >1.5 GB, white screen).
+  // Below 0.6x, redraw at the current view mid-gesture (once per frame; at once below 0.4x).
+  if(GES.active&&k<0.6){ const rb=()=>{ if(stageFast.rq){ cancelAnimationFrame(stageFast.rq); stageFast.rq=0; } if(!GES.active||!VIEW.vb||VIEW.vb.w/vb.w>=0.6) return;
+    try{ commit(true); }catch(e){ OGE.err('rebase',e); } GES.dirty=false; }; if(k<0.4) rb(); else if(!stageFast.rq) stageFast.rq=requestAnimationFrame(rb); } }
 const gmFast=stageFast, gmFastQ=stageFast; function gmCommit(){ apply(); }
 function settle(ms){ clearTimeout(GES.settle); GES.settle=setTimeout(()=>{ if(GES.ptr.size){ settle(200); return; } GES.active=false; commit(true); },ms); }
 var OGZMIN=0.00375;   // closest zoom, map units wide (was 0.015; two levels deeper, Nov 2026)
