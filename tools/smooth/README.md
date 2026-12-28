@@ -35,3 +35,12 @@ Left alone (noted for later): ranks are recomputed ~5 times per pin at start-up 
 Parks/parcels/flood tiles ask for a few cells that don't exist (404, handled). WebKit could not be tested here (no WebKit in the
 container), so the iPhone white-screen fix from OGSMOOTH1 is still unconfirmed on a real phone; Chromium shows 28 layers and
 ~53 Mpx@3x after 11 pinch-outs, the same as after OGSMOOTH1.
+
+## OGSMOOTH3 (Dec 28 2026, v303u): white screen on a fast zoom-out
+`python3 -I tools/smooth/patch3.py a-f218a76394f8/index.html`, then `python3 -I tools/smooth/restamp.py`.
+
+- **Cause.** During a pinch the map (tiles, SVG and pin canvas, all in `.ogstage`) moves as one CSS-transformed piece and is redrawn only after the fingers lift. A fast pinch-out shrank that piece to 0.08x before any redraw, while the tiles for the new view kept loading into it at the old scale. iPhone Safari paints a shrunk layer at full 3x resolution, so the piece's own area (~150 screens) is what it rasterises. OGSMOOTH1 only fixed slow zoom-outs.
+- **Proxy measurement** (Chromium iPhone 13, LiDAR on, one fast pinch 340 px -> 30 px held for 0.6 s, sum of composited-layer local area x 9 x 4 B): 1.4-1.7 GB with 150 layers before the fix. After the fix it is 0.2-0.5 GB with 21-46 layers. The default, LiDAR and satellite+LiDAR views all look about the same.
+- **Fix.** In `stageFast`, once the piece is below 0.6x mid-gesture it is redrawn at the current view (`commit(true)`, at most once per frame, and at once below 0.4x). The gesture then carries on from the redrawn view. Landing views are identical before and after.
+- **Cost.** A fast pinch-out at 4x CPU shows a few more frames over 100 ms (5-9 against 3), and the worst frame is no worse. Pinch-in is unchanged.
+- **Sweep:** 6 modes, 10 map types and the 3D view, with fast pinches out and in plus a pan. No errors, and the stage always settles. WebKit is still not testable in the container.
